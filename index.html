@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thanet Adventure Map</title>
+<meta name="description" content="Interactive adventure map of the Isle of Thanet: 12 stops, quests, a stamp passport and places to eat with ratings. Made by the GIS Club.">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{
+  --navy:#13213B; --sand:#FBF4E4; --sand2:#F6E3B4; --orange:#C2410C; --teal:#0B7285;
+  --ink:#13213B; --muted:#4A5568; --line:#E3DCCD; --white:#FFFFFF; --gold:#F59F00;
+  --sans:'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'IBM Plex Mono', ui-monospace, Menlo, monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font-family:var(--sans);color:var(--ink);background:var(--sand);display:flex;flex-direction:column;min-height:100%}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--teal)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--navy);color:var(--sand)}
+.top h1{margin:0;font-size:20px;line-height:1.1;font-weight:800}
+.top .sub{margin:2px 0 0;font-size:13px;color:#F6C26B}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logos{display:flex;gap:6px;flex:none}
+.logos img{height:46px;width:auto;background:#fff;border-radius:9px;padding:3px;display:block}
+.mk.stay{width:38px;height:28px;border-radius:14px 14px 4px 4px;background:#5F3DC4;font-size:12px}
+.badge.s{border-radius:9px 9px 3px 3px;background:#5F3DC4}
+.feat{font-family:var(--mono);font-size:10px;font-weight:600;background:#F59F00;color:#13213B;border-radius:4px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+.stay-h{margin:2px 0 4px;font-size:19px}
+.opt{border:2px solid var(--line);border-radius:12px;background:#fff;margin:0 0 10px;padding:8px 12px 12px}
+.opt legend{font-weight:800;font-size:14px;padding:0 4px}
+.radios{display:flex;flex-wrap:wrap;gap:6px}
+.radios label{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--navy);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;cursor:pointer;min-height:38px;background:#fff}
+.radios label:has(input:checked){background:var(--navy);color:var(--sand)}
+.radios input{accent-color:#FF385C;margin:0}
+.opt[disabled]{opacity:.45}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fields label{display:flex;flex-direction:column;font-size:13px;font-weight:700;gap:3px}
+.fields input{font:inherit;font-size:15px;padding:8px;border:2px solid #CFC6B4;border-radius:8px;width:100%}
+.btn.airbnb{background:#FF385C;color:#fff;width:100%;font-size:16px;min-height:50px}
+.find{border:2px dashed #5F3DC4;border-radius:12px;padding:10px 12px;margin:4px 0 12px;background:#fff}
+.find h3{margin:0 0 4px;font-size:15px}
+.find .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.find a{font-size:13px;font-weight:700;border:1.5px solid #5F3DC4;color:#5F3DC4;border-radius:999px;padding:5px 10px;text-decoration:none}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill.edit{background:var(--orange);color:#fff;text-decoration:none;display:inline-flex;align-items:center}
+.pill{font-family:var(--mono);font-size:12px;font-weight:600;background:var(--sand);color:var(--navy);border-radius:999px;padding:6px 12px;white-space:nowrap;border:0}
+.layout{flex:1;display:flex;min-height:0}
+#map{flex:1;min-height:320px;background:#BFE1EA}
+.panel{width:390px;max-width:100%;display:flex;flex-direction:column;background:var(--sand);border-left:2px solid var(--navy);min-height:0}
+.tabs{display:flex;border-bottom:2px solid var(--navy)}
+.tabs button{flex:1;border:0;background:transparent;padding:12px 6px;font-size:15px;font-weight:800;color:var(--muted);border-bottom:4px solid transparent;min-height:48px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--orange)}
+.pane{flex:1;overflow:auto;padding:12px 14px 24px}
+.pane[hidden]{display:none}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:2px solid var(--navy);background:var(--white);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;min-height:36px}
+.chip[aria-pressed="true"]{background:var(--navy);color:var(--sand)}
+.search{width:100%;padding:10px 12px;border:2px solid var(--navy);border-radius:10px;font:inherit;font-size:15px;margin-bottom:10px;background:var(--white)}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:2px solid var(--line);background:var(--white);border-radius:12px;padding:8px;margin-bottom:8px;color:var(--ink)}
+.item:hover,.item:focus-visible{border-color:var(--navy);outline:none}
+.thumb{width:64px;height:52px;flex:none;border-radius:8px;object-fit:cover;background:var(--sand2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--navy)}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 6px;border-radius:50%;background:var(--orange);color:#fff;font-weight:800;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 1px var(--navy)}
+.badge.r{border-radius:7px;background:var(--teal)}
+.it-main{min-width:0;flex:1}
+.it-name{margin:0;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it-sub{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.stars{position:relative;display:inline-block;font-size:15px;line-height:1;letter-spacing:1px;color:#D7D0C2;vertical-align:-1px}
+.stars span{position:absolute;left:0;top:0;overflow:hidden;white-space:nowrap;color:var(--gold)}
+.rating{font-size:13px;color:var(--muted)}
+.rating b{color:var(--ink)}
+.stamped{font-family:var(--mono);font-size:11px;font-weight:600;color:#2B8A3E}
+.quest{border:2px solid var(--navy);background:var(--white);border-radius:14px;padding:12px;margin-bottom:10px}
+.quest h3{margin:2px 0 4px;font-size:19px}
+.quest .k{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:2px;color:var(--orange)}
+.quest p{margin:4px 0 8px;font-size:14px;line-height:1.4}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;min-height:44px;background:var(--navy);color:var(--sand);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.alt{background:var(--white);color:var(--navy);border:2px solid var(--navy)}
+.btn.orange{background:var(--orange);color:#fff}
+.progress{height:14px;border-radius:999px;background:var(--white);border:2px solid var(--navy);overflow:hidden;margin:6px 0 12px}
+.progress div{height:100%;background:var(--orange);width:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stamp{aspect-ratio:1;border-radius:50%;border:2px dashed var(--orange);display:flex;align-items:center;justify-content:center;flex-direction:column;background:transparent;color:var(--orange);font-weight:800;font-size:16px;padding:2px}
+.stamp small{font-size:9px;font-weight:600;color:var(--muted);text-align:center;line-height:1.1}
+.stamp.on{background:var(--orange);color:#fff;border-style:solid}
+.stamp.on small{color:#fff}
+.note{font-size:12px;color:var(--muted);line-height:1.4}
+/* detail sheet */
+.sheet{position:fixed;z-index:1000;right:16px;bottom:16px;width:380px;max-width:calc(100% - 32px);max-height:calc(100% - 100px);overflow:auto;background:var(--white);border:2px solid var(--navy);border-radius:18px;box-shadow:0 10px 30px rgba(19,33,59,.3)}
+.sheet[hidden]{display:none}
+.hero{width:100%;height:190px;object-fit:cover;display:block;background:var(--sand2)}
+.pics{display:flex;gap:6px;padding:8px 16px 0}
+.pic{width:64px;height:46px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic.on{border-color:var(--orange)}
+.hero-ph{height:150px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;background:var(--sand2);color:var(--navy);font-weight:800}
+.sheet .body{padding:14px 16px 16px}
+.sheet h2{margin:6px 0 2px;font-size:22px;line-height:1.1}
+.sheet .town{margin:0 0 8px;color:var(--muted);font-size:14px}
+.sheet p.desc{margin:8px 0;font-size:15px;line-height:1.45}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.close{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:2px solid var(--navy);background:var(--white);font-size:20px;font-weight:800;line-height:1;color:var(--navy)}
+.credit{font-size:11px;color:var(--muted);margin:6px 0 0}
+.preview-bar{background:#FFF4E6;color:#8A4B06;font-family:var(--mono);font-size:12px;font-weight:600;padding:6px 16px;text-align:center}
+footer{font-size:12px;color:var(--muted);padding:8px 14px;border-top:1px solid var(--line)}
+/* map markers */
+.mk{display:flex;align-items:center;justify-content:center;font-family:var(--sans);font-weight:800;color:#fff;border:3px solid #fff;box-shadow:0 2px 6px rgba(19,33,59,.45)}
+.mk.stop{width:34px;height:34px;border-radius:50%;background:var(--orange);font-size:15px}
+.mk.eat{width:38px;height:28px;border-radius:8px;background:var(--teal);font-size:12px}
+.mk.top{box-shadow:0 0 0 3px var(--gold),0 2px 6px rgba(19,33,59,.45)}
+.mk.dim{opacity:.35}
+.mk.done{background:#2B8A3E}
+@media (max-width:760px){
+  html,body{height:auto}
+  .layout{flex-direction:column;flex:none}
+  #map{flex:none;height:55vh}
+  .panel{width:100%;border-left:0;border-top:2px solid var(--navy)}
+  .pane{overflow:visible}
+  .sheet{left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:75vh}
+  .top h1{font-size:18px}
+  .logos img{height:34px;border-radius:7px}
+  .brand{gap:8px}
+  .top{flex-wrap:wrap;gap:8px}
+  .top-actions{width:100%;justify-content:space-between}
+  .top .sub{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="previewBar" class="preview-bar" hidden>Preview: showing the unsaved draft from the admin page</div>
+<header class="top">
+  <div class="brand">
+    <div class="logos">
+      <img src="images/logo-school.png" alt="School logo">
+      <img src="images/logo-department.png" alt="Business and Travel Department logo">
+    </div>
+    <div>
+      <h1 id="title">Thanet Adventure Map</h1>
+      <p class="sub" id="subtitle"></p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="pill" id="passportPill" type="button" aria-label="Open your passport">Passport 0/12</button>
+  </div>
+</header>
+<main class="layout">
+  <div id="map" role="region" aria-label="Map of Thanet"></div>
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="explore" type="button">Stops</button>
+      <button role="tab" aria-selected="false" data-tab="eat" type="button">Eat</button>
+      <button role="tab" aria-selected="false" data-tab="stay" type="button">Stay</button>
+      <button role="tab" aria-selected="false" data-tab="quests" type="button">Quests</button>
+      <button role="tab" aria-selected="false" data-tab="passport" type="button">Passport</button>
+    </div>
+    <section class="pane" id="pane-explore">
+      <label for="q" style="position:absolute;left:-9999px">Search stops</label>
+      <input id="q" class="search" type="search" placeholder="Search stops or towns">
+      <div id="list"></div>
+    </section>
+    <section class="pane" id="pane-eat" hidden>
+      <div class="filters" role="group" aria-label="Filter places to eat">
+        <button class="chip" data-f="all" aria-pressed="true" type="button">All</button>
+        <button class="chip" data-f="top" aria-pressed="false" type="button">Top 5</button>
+        <button class="chip" data-f="best" aria-pressed="false" type="button">Highest rated</button>
+      </div>
+      <label for="qe" style="position:absolute;left:-9999px">Search places to eat</label>
+      <input id="qe" class="search" type="search" placeholder="Search name, town or food">
+      <p class="note" id="eatNote" style="margin:0 0 8px"></p>
+      <div id="eatList"></div>
+    </section>
+    <section class="pane" id="pane-stay" hidden>
+      <h3 class="stay-h">Find a place to stay on Airbnb</h3>
+      <p class="note" style="margin:0 0 10px">Choose an area and how far around it to look. The circle on the map shows where Airbnb will search.</p>
+      <fieldset class="opt">
+        <legend>1. Area</legend>
+        <div class="radios" id="areaRadios"></div>
+      </fieldset>
+      <fieldset class="opt" id="radiusSet">
+        <legend>2. How far around it?</legend>
+        <div class="radios">
+          <label><input type="radio" name="radius" value="1"> 1 km</label>
+          <label><input type="radio" name="radius" value="2" checked> 2 km</label>
+          <label><input type="radio" name="radius" value="5"> 5 km</label>
+        </div>
+      </fieldset>
+      <fieldset class="opt">
+        <legend>3. When and who <span class="note">(optional)</span></legend>
+        <div class="fields">
+          <label>Check in<input type="date" id="checkin"></label>
+          <label>Check out<input type="date" id="checkout"></label>
+          <label>Adults<input type="number" id="adults" min="1" max="16" value="2"></label>
+          <label>Children<input type="number" id="children" min="0" max="10" value="0"></label>
+        </div>
+      </fieldset>
+      <p class="note" id="areaSummary" style="margin:4px 0 8px"></p>
+      <a class="btn airbnb" id="airbnbBtn" href="https://www.airbnb.co.uk/" target="_blank" rel="noopener">Search Airbnb in this area</a>
+      <p class="note" style="margin-top:10px">Opens airbnb.co.uk in a new tab, where you can see prices, photos and book. The GIS Club is not linked to Airbnb.</p>
+    </section>
+    <section class="pane" id="pane-quests" hidden>
+      <p class="note">Pick a quest to see its stops on the map. Tap a stop to read about it and stamp your passport.</p>
+      <div id="questList"></div>
+    </section>
+    <section class="pane" id="pane-passport" hidden>
+      <p style="margin:0;font-weight:800;font-size:18px" id="passCount">0 of 12 stamped</p>
+      <div class="progress"><div id="passBar"></div></div>
+      <div class="grid" id="stampGrid"></div>
+      <p class="note" style="margin-top:12px">Stamps are saved on this phone only. Visit a stop, open it and tap "Stamp it".</p>
+      <button class="btn alt" id="resetStamps" type="button" style="margin-top:6px">Clear my stamps</button>
+    </section>
+    <footer id="footer"></footer>
+  </aside>
+</main>
+
+<div class="sheet" id="detail" hidden role="dialog" aria-modal="false" aria-labelledby="dTitle">
+  <button class="close" id="dClose" type="button" aria-label="Close">×</button>
+  <div id="dMedia"></div>
+  <div class="body">
+    <div id="dBadge"></div>
+    <h2 id="dTitle"></h2>
+    <p class="town" id="dTown"></p>
+    <div id="dRating"></div>
+    <p class="desc" id="dDesc"></p>
+    <p class="credit" id="dCredit"></p>
+    <div class="actions" id="dActions"></div>
+  </div>
+</div>
+
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="lib/basemaps.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  'use strict';
+  var DRAFT_KEY = 'thanetMapDraft';
+  var STAMP_KEY = 'thanetMapStamps';
+
+  // ---------- data ----------
+  var data = window.MAP_DATA || { meta: {}, stops: [], restaurants: [], quests: [] };
+  var preview = /[?&]preview=1/.test(location.search);
+  if (preview) {
+    try { var d = localStorage.getItem(DRAFT_KEY); if (d) { data = JSON.parse(d); document.getElementById('previewBar').hidden = false; } } catch (e) {}
+  }
+  var meta = data.meta || {};
+  var stops = (data.stops || []).filter(function (s) { return !s.hidden; });
+  var eats = (data.restaurants || []).filter(function (r) { return !r.hidden; });
+  var quests = data.quests || [];
+
+
+  // ---------- helpers ----------
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'class') n.className = attrs[k];
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), attrs[k]);
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function safeImg(src) {
+    if (!src || typeof src !== 'string') return '';
+    if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src)) return src;
+    if (/^https:\/\//i.test(src)) return src;
+    if (/^[\w\-./ ]+\.(png|jpe?g|webp|gif)$/i.test(src) && src.indexOf('..') === -1) return src;
+    return '';
+  }
+  function safeUrl(u) { return (typeof u === 'string' && /^https?:\/\//i.test(u)) ? u : ''; }
+  function stars(r) {
+    var s = el('span', { class: 'stars', 'aria-hidden': 'true', text: '★★★★★' });
+    var f = el('span', { text: '★★★★★' }); f.style.width = Math.max(0, Math.min(5, r)) / 5 * 100 + '%';
+    s.appendChild(f); return s;
+  }
+  function ratingLine(r, long) {
+    if (r.rating == null || r.rating === '') return el('p', { class: 'rating', text: 'Rating coming soon' });
+    var t = Number(r.rating).toFixed(1), src = r.ratingSource || 'Google';
+    var p = el('p', { class: 'rating', style: 'margin:0' }, [stars(Number(r.rating)), ' ', el('b', { text: t }), ' on ' + src + (r.reviews ? ' (' + r.reviews + ' reviews)' : '')]);
+    p.setAttribute('aria-label', 'Rated ' + t + ' out of 5 on ' + src + (r.reviews ? ' from ' + r.reviews + ' reviews' : ''));
+    if (long && meta.ratingsChecked) p.appendChild(el('span', { text: ' · checked ' + meta.ratingsChecked }));
+    return p;
+  }
+  function getStamps() { try { return JSON.parse(localStorage.getItem(STAMP_KEY) || '[]'); } catch (e) { return []; } }
+  function setStamps(a) { try { localStorage.setItem(STAMP_KEY, JSON.stringify(a)); } catch (e) {} }
+
+  // ---------- header ----------
+  document.getElementById('title').textContent = meta.title || 'Thanet Adventure Map';
+  document.getElementById('subtitle').textContent = meta.subtitle || '';
+  document.title = meta.title || document.title;
+  var foot = document.getElementById('footer');
+  foot.textContent = (meta.credit || '') + (meta.ratingsChecked ? ' · Ratings from ' + (meta.ratingSource || 'Google') + ', checked ' + meta.ratingsChecked : '') + ' · Check tides and opening times before you go.';
+
+  // ---------- map ----------
+  var map = L.map('map', { zoomControl: true }).setView(meta.center || [51.3605, 1.37], meta.zoom || 12);
+  addBasemaps(map);
+
+  var markers = {}; // key -> marker
+  function iconFor(kind, label, extra) {
+    return L.divIcon({ className: '', html: '<div class="mk ' + kind + ' ' + (extra || '') + '">' + String(label).replace(/[<>&"]/g, '') + '</div>',
+      iconSize: kind === 'stop' ? [34, 34] : [38, 28], iconAnchor: kind === 'stop' ? [17, 17] : [19, 14] });
+  }
+  function refreshMarkers(highlight) {
+    var st = getStamps();
+    stops.forEach(function (s) {
+      var extra = (st.indexOf(s.id) > -1 ? 'done ' : '') + (highlight && highlight.indexOf(s.id) === -1 ? 'dim' : '');
+      markers['s' + s.id].setIcon(iconFor('stop', s.id, extra));
+    });
+    eats.forEach(function (r) {
+      if (markers['r' + r.id]) markers['r' + r.id].setIcon(iconFor('eat', r.id, (r.top ? 'top ' : '') + (highlight ? 'dim' : '')));
+    });
+
+  }
+  stops.forEach(function (s) {
+    if (typeof s.lat !== 'number' || typeof s.lng !== 'number') return;
+    var m = L.marker([s.lat, s.lng], { icon: iconFor('stop', s.id), title: s.name, keyboard: true });
+    m.on('click', function () { openDetail('stop', s); });
+    m.addTo(map); markers['s' + s.id] = m;
+  });
+  eats.forEach(function (r) {
+    if (typeof r.lat !== 'number' || typeof r.lng !== 'number') return;
+    var m = L.marker([r.lat, r.lng], { icon: iconFor('eat', r.id, r.top ? 'top' : ''), title: r.name, keyboard: true });
+    m.on('click', function () { openDetail('eat', r); });
+    m.addTo(map); markers['r' + r.id] = m;
+  });
+  var questLine = null;
+
+  // ---------- list ----------
+  var filter = 'all', query = '', eatQuery = '';
+  function matcher(qs) {
+    return function (o) {
+      var q = qs.trim().toLowerCase();
+      return !q || (o.name + ' ' + o.town + ' ' + (o.cuisine || '')).toLowerCase().indexOf(q) > -1;
+    };
+  }
+  function thumb(o, kind) {
+    var src = safeImg(o.image);
+    if (src) return el('img', { class: 'thumb', src: src, alt: '', loading: 'lazy' });
+    return el('div', { class: 'thumb', text: kind === 'stop' ? String(o.id) : kind === 'stay' ? 'Stay' : 'Eat' });
+  }
+  function renderList() {
+    var list = document.getElementById('list'); list.innerHTML = '';
+    var st = getStamps();
+    var n = 0;
+    {
+      stops.filter(matcher(query)).forEach(function (s) {
+        n++;
+        list.appendChild(el('button', { class: 'item', type: 'button', onclick: function () { openDetail('stop', s, true); } }, [
+          thumb(s, 'stop'),
+          el('div', { class: 'it-main' }, [
+            el('p', { class: 'it-name' }, [el('span', { class: 'badge', text: String(s.id) }), ' ', s.name]),
+            el('p', { class: 'it-sub', text: s.town }),
+            st.indexOf(s.id) > -1 ? el('span', { class: 'stamped', text: 'STAMPED' }) : null
+          ])
+        ]));
+      });
+    }
+    if (!n) list.appendChild(el('p', { class: 'note', text: 'Nothing matches that search.' }));
+    renderEats();
+  }
+  function renderEats() {
+    var list = document.getElementById('eatList'); list.innerHTML = '';
+    var n = 0;
+    {
+      var arr = eats.filter(matcher(eatQuery));
+      if (filter === 'top') arr = arr.filter(function (r) { return r.top; }).sort(function (a, b) { return a.top - b.top; });
+      if (filter === 'best') arr = arr.slice().sort(function (a, b) { return (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0); });
+      document.getElementById('eatNote').textContent = 'Ratings from ' + (meta.ratingSource || 'Google') + (meta.ratingsChecked ? ', checked ' + meta.ratingsChecked : '') + '.';
+      arr.forEach(function (r) {
+        n++;
+        list.appendChild(el('button', { class: 'item', type: 'button', onclick: function () { openDetail('eat', r, true); } }, [
+          thumb(r, 'eat'),
+          el('div', { class: 'it-main' }, [
+            el('p', { class: 'it-name' }, [el('span', { class: 'badge r', text: r.id }), ' ', r.name]),
+            el('p', { class: 'it-sub', text: r.town + (r.cuisine ? ' · ' + r.cuisine : '') + (r.price ? ' · ' + r.price : '') + (r.top ? ' · Top ' + r.top : '') }),
+            ratingLine(r)
+          ])
+        ]));
+      });
+    }
+    if (!n) list.appendChild(el('p', { class: 'note', text: 'Nothing matches that search.' }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#pane-eat .chip'), function (b) {
+    b.addEventListener('click', function () {
+      filter = b.getAttribute('data-f');
+      Array.prototype.forEach.call(document.querySelectorAll('#pane-eat .chip'), function (c) { c.setAttribute('aria-pressed', String(c === b)); });
+      renderEats();
+    });
+  });
+
+  // ---------- Airbnb area search ----------
+  var AREAS = [
+    { id: 'margate', name: 'Margate', c: [51.3870, 1.3820] },
+    { id: 'cliftonville', name: 'Cliftonville', c: [51.3905, 1.3990] },
+    { id: 'westgate', name: 'Westgate-on-Sea', c: [51.3810, 1.3370] },
+    { id: 'birchington', name: 'Birchington', c: [51.3770, 1.3030] },
+    { id: 'broadstairs', name: 'Broadstairs', c: [51.3600, 1.4380] },
+    { id: 'ramsgate', name: 'Ramsgate', c: [51.3330, 1.4180] },
+    { id: 'thanet', name: 'Whole of Thanet', bounds: [[51.315, 1.270], [51.400, 1.450]] },
+    { id: 'tap', name: 'A point I tap on the map', c: null }
+  ];
+  var area = AREAS[0], tapPoint = null, areaLayer = null, stayActive = false;
+  var areaBox = document.getElementById('areaRadios');
+  AREAS.forEach(function (a, i) {
+    var inp = el('input', { type: 'radio', name: 'area', value: a.id });
+    if (i === 0) inp.checked = true;
+    inp.addEventListener('change', function () {
+      area = a; updateArea(true);
+      if (a.id === 'tap' && window.innerWidth <= 760) document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    areaBox.appendChild(el('label', {}, [inp, a.name]));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=radius]'), function (r) { r.addEventListener('change', function () { updateArea(true); }); });
+  ['checkin', 'checkout', 'adults', 'children'].forEach(function (id) { document.getElementById(id).addEventListener('input', function () { updateArea(false); }); });
+  (function () { var t = new Date(); var iso = function (d) { return d.toISOString().slice(0, 10); };
+    document.getElementById('checkin').min = iso(t); document.getElementById('checkout').min = iso(t); })();
+  function radiusKm() { var r = document.querySelector('input[name=radius]:checked'); return r ? Number(r.value) : 2; }
+  function nearestTown(ll) {
+    var best = AREAS[0], bd = 1e9;
+    AREAS.forEach(function (a) { if (!a.c) return; var dd = Math.pow(a.c[0] - ll[0], 2) + Math.pow((a.c[1] - ll[1]) * 0.62, 2); if (dd < bd) { bd = dd; best = a; } });
+    return best.name;
+  }
+  function currentBounds() {
+    if (area.bounds) return area.bounds;
+    var c = area.id === 'tap' ? tapPoint : area.c;
+    if (!c) return null;
+    var r = radiusKm(), dlat = r / 111.32, dlng = r / (111.32 * Math.cos(c[0] * Math.PI / 180));
+    return [[c[0] - dlat, c[1] - dlng], [c[0] + dlat, c[1] + dlng]];
+  }
+  function airbnbUrl() {
+    var b = currentBounds();
+    var place = area.bounds ? 'Isle of Thanet' : area.id === 'tap' ? (tapPoint ? nearestTown(tapPoint) : 'Margate') : area.name;
+    var q = [];
+    if (b) {
+      q.push('ne_lat=' + b[1][0].toFixed(5), 'ne_lng=' + b[1][1].toFixed(5), 'sw_lat=' + b[0][0].toFixed(5), 'sw_lng=' + b[0][1].toFixed(5),
+        'search_by_map=true', 'search_type=user_map_move', 'zoom_level=' + (area.bounds ? 12 : radiusKm() >= 5 ? 12 : radiusKm() >= 2 ? 13 : 14));
+    }
+    var ci = document.getElementById('checkin').value, co = document.getElementById('checkout').value;
+    if (ci) q.push('checkin=' + ci);
+    if (co && (!ci || co > ci)) q.push('checkout=' + co);
+    var ad = parseInt(document.getElementById('adults').value, 10), ch = parseInt(document.getElementById('children').value, 10);
+    if (ad > 0) q.push('adults=' + Math.min(16, ad));
+    if (ch > 0) q.push('children=' + Math.min(10, ch));
+    return 'https://www.airbnb.co.uk/s/' + encodeURIComponent(place + ', Kent, United Kingdom') + '/homes' + (q.length ? '?' + q.join('&') : '');
+  }
+  function updateArea(fit) {
+    document.getElementById('radiusSet').disabled = !!area.bounds;
+    var btn = document.getElementById('airbnbBtn'), sum = document.getElementById('areaSummary');
+    if (areaLayer) { map.removeLayer(areaLayer); areaLayer = null; }
+    var ready = !(area.id === 'tap' && !tapPoint);
+    if (stayActive && ready) {
+      if (area.bounds) areaLayer = L.rectangle(area.bounds, { color: '#FF385C', weight: 3, dashArray: '8 6', fillOpacity: 0.07, interactive: false });
+      else {
+        var c = area.id === 'tap' ? tapPoint : area.c;
+        areaLayer = L.layerGroup([
+          L.circle(c, { radius: radiusKm() * 1000, color: '#FF385C', weight: 3, dashArray: '8 6', fillColor: '#FF385C', fillOpacity: 0.08, interactive: false }),
+          L.circleMarker(c, { radius: 7, color: '#fff', weight: 3, fillColor: '#FF385C', fillOpacity: 1, interactive: false })
+        ]);
+      }
+      areaLayer.addTo(map);
+      if (fit) map.fitBounds(L.latLngBounds(currentBounds()).pad(0.1));
+    }
+    if (!ready) {
+      sum.textContent = 'Tap anywhere on the map to choose the centre of your search.';
+      btn.setAttribute('aria-disabled', 'true'); btn.style.opacity = '.5'; btn.removeAttribute('href');
+    } else {
+      sum.textContent = area.bounds ? 'Searching the whole Isle of Thanet.' : 'Searching ' + radiusKm() + ' km around ' + (area.id === 'tap' ? 'your point, near ' + nearestTown(tapPoint) : area.name) + '.';
+      btn.removeAttribute('aria-disabled'); btn.style.opacity = ''; btn.href = airbnbUrl();
+    }
+  }
+  map.on('click', function (e) {
+    if (!stayActive) return;
+    tapPoint = [e.latlng.lat, e.latlng.lng];
+    if (area.id !== 'tap') {
+      area = AREAS[AREAS.length - 1];
+      var r = document.querySelector('input[name=area][value=tap]'); if (r) r.checked = true;
+    }
+    updateArea(false);
+  });
+  function setStayActive(on) { stayActive = on; updateArea(on); }
+  document.getElementById('q').addEventListener('input', function (e) { query = e.target.value; renderList(); });
+  document.getElementById('qe').addEventListener('input', function (e) { eatQuery = e.target.value; renderEats(); });
+
+  // ---------- detail ----------
+  var sheet = document.getElementById('detail');
+  function openDetail(kind, o, fly) {
+    var media = document.getElementById('dMedia'); media.innerHTML = '';
+    var pics = [o.image, o.image2, o.image3, o.image4].map(safeImg).filter(Boolean);
+    if (pics.length > 1) {
+      var hero = el('img', { class: 'hero', src: pics[0], alt: o.name + ', photo 1 of ' + pics.length });
+      media.appendChild(hero);
+      var strip = el('div', { class: 'pics' });
+      pics.forEach(function (u, k) {
+        strip.appendChild(el('button', { type: 'button', class: 'pic' + (k === 0 ? ' on' : ''), 'aria-label': 'Photo ' + (k + 1) + ' of ' + pics.length,
+          onclick: function () { hero.src = u; hero.alt = o.name + ', photo ' + (k + 1) + ' of ' + pics.length; Array.prototype.forEach.call(strip.children, function (c, j) { c.className = 'pic' + (j === k ? ' on' : ''); }); } },
+          [el('img', { src: u, alt: '' })]));
+      });
+      media.appendChild(strip);
+    } else media.appendChild(pics.length ? el('img', { class: 'hero', src: pics[0], alt: o.name }) :
+      el('div', { class: 'hero-ph' }, [el('span', { text: kind === 'stop' ? 'Adventure stop ' + o.id : kind === 'stay' ? 'Place to stay ' + o.id : 'Place to eat ' + o.id }), el('span', { class: 'note', text: 'Photo coming soon' })]));
+    var badge = document.getElementById('dBadge'); badge.innerHTML = '';
+    badge.appendChild(el('span', { class: kind === 'stop' ? 'badge' : kind === 'stay' ? 'badge s' : 'badge r', text: String(o.id) }));
+    if (kind === 'stay' && o.sponsored) badge.appendChild(el('span', { class: 'feat', text: 'FEATURED' }));
+    if (kind === 'eat' && o.top) badge.appendChild(el('span', { class: 'stamped', style: 'margin-left:8px;color:#8A4B06', text: 'TOP ' + o.top + ' OF 5' }));
+    document.getElementById('dTitle').textContent = o.name;
+    document.getElementById('dTown').textContent = (kind === 'stay' ? [o.type, o.town, o.price] : [o.town, o.cuisine, o.price]).filter(Boolean).join(' · ');
+    var rt = document.getElementById('dRating'); rt.innerHTML = '';
+    if (kind === 'eat' || kind === 'stay') rt.appendChild(ratingLine(o, true));
+    if (kind === 'stay' && o.approx) rt.appendChild(el('p', { class: 'note', style: 'margin:6px 0 0', text: 'Approximate area shown. The exact address is given when you book.' }));
+    document.getElementById('dDesc').textContent = o.description || '';
+    document.getElementById('dCredit').textContent = o.credit ? 'Photo: ' + o.credit : '';
+    var act = document.getElementById('dActions'); act.innerHTML = '';
+    var book = kind === 'stay' ? safeUrl(o.bookingUrl) : '';
+    if (book) act.appendChild(el('a', { class: 'btn orange', href: book, target: '_blank', rel: 'noopener', text: 'Book / check prices' }));
+    if (!(kind === 'stay' && o.approx)) act.appendChild(el('a', { class: 'btn', href: 'https://www.google.com/maps/dir/?api=1&destination=' + o.lat + ',' + o.lng, target: '_blank', rel: 'noopener', text: 'Directions' }));
+    var web = safeUrl(o.website);
+    if (web) act.appendChild(el('a', { class: 'btn alt', href: web, target: '_blank', rel: 'noopener', text: 'Website' }));
+    if (kind === 'stop') {
+      var stamped = getStamps().indexOf(o.id) > -1;
+      act.appendChild(el('button', { class: 'btn orange', type: 'button', text: stamped ? 'Stamped ✓' : 'Stamp it',
+        onclick: function () {
+          var a = getStamps(); var i = a.indexOf(o.id);
+          if (i > -1) a.splice(i, 1); else a.push(o.id);
+          setStamps(a); renderPassport(); renderList(); refreshMarkers(activeQuest ? activeQuest.stops : null); openDetail(kind, o);
+        } }));
+    }
+    sheet.hidden = false;
+    if (fly) map.flyTo([o.lat, o.lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
+  }
+  document.getElementById('dClose').addEventListener('click', function () { sheet.hidden = true; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sheet.hidden = true; });
+
+  // ---------- quests ----------
+  var activeQuest = null;
+  function showQuest(q) {
+    activeQuest = q;
+    if (questLine) { map.removeLayer(questLine); questLine = null; }
+    if (!q) { refreshMarkers(null); return; }
+    var pts = q.stops.map(function (id) { return stops.filter(function (s) { return s.id === id; })[0]; }).filter(Boolean).map(function (s) { return [s.lat, s.lng]; });
+    if (pts.length > 1) questLine = L.polyline(pts, { color: '#C2410C', weight: 4, dashArray: '8 8' }).addTo(map);
+    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.25));
+    refreshMarkers(q.stops);
+  }
+  function renderQuests() {
+    var box = document.getElementById('questList'); box.innerHTML = '';
+    quests.forEach(function (q) {
+      var on = activeQuest && activeQuest.id === q.id;
+      box.appendChild(el('div', { class: 'quest' }, [
+        el('span', { class: 'k', text: (q.label || '').toUpperCase() + (q.time ? ' · ' + q.time.toUpperCase() : '') }),
+        el('h3', { text: q.title }),
+        el('p', { text: q.text }),
+        el('p', { class: 'note', text: 'Stops: ' + q.stops.join(', ') }),
+        el('button', { class: on ? 'btn orange' : 'btn', type: 'button', text: on ? 'Hide this quest' : 'Show on map',
+          onclick: function () { showQuest(on ? null : q); renderQuests(); if (!on && window.innerWidth <= 760) document.getElementById('map').scrollIntoView({ behavior: 'smooth' }); } })
+      ]));
+    });
+  }
+
+  // ---------- passport ----------
+  function renderPassport() {
+    var st = getStamps().filter(function (id) { return stops.some(function (s) { return s.id === id; }); });
+    var total = stops.length;
+    document.getElementById('passCount').textContent = st.length + ' of ' + total + ' stamped' + (st.length === total && total ? '. You are a Thanet Legend!' : '');
+    document.getElementById('passBar').style.width = (total ? st.length / total * 100 : 0) + '%';
+    document.getElementById('passportPill').textContent = 'Passport ' + st.length + '/' + total;
+    var g = document.getElementById('stampGrid'); g.innerHTML = '';
+    stops.forEach(function (s) {
+      var on = st.indexOf(s.id) > -1;
+      g.appendChild(el('button', { class: 'stamp' + (on ? ' on' : ''), type: 'button', 'aria-label': s.name + (on ? ', stamped' : ', not stamped'),
+        onclick: function () { openDetail('stop', s, true); } }, [String(s.id), el('small', { text: s.name.split(' ')[0] })]));
+    });
+  }
+  document.getElementById('resetStamps').addEventListener('click', function () {
+    if (confirm('Clear all your stamps on this device?')) { setStamps([]); renderPassport(); renderList(); refreshMarkers(activeQuest ? activeQuest.stops : null); }
+  });
+
+  // ---------- tabs ----------
+  function selectTab(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === name)); });
+    ['explore', 'eat', 'stay', 'quests', 'passport'].forEach(function (t) { document.getElementById('pane-' + t).hidden = t !== name; });
+    setStayActive(name === 'stay');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+    b.addEventListener('click', function () { selectTab(b.getAttribute('data-tab')); });
+  });
+  document.getElementById('passportPill').addEventListener('click', function () { selectTab('passport'); });
+
+
+  // ---------- refresh when the editor saves new info ----------
+  function reloadSoon() { setTimeout(function () { location.reload(); }, 300); }
+  window.addEventListener('storage', function (e) { if (e.key === 'thanetMapSavedAt' || (preview && e.key === DRAFT_KEY)) reloadSoon(); });
+  try { new BroadcastChannel('thanetMap').onmessage = reloadSoon; } catch (e) {}
+  var currentJson = JSON.stringify(window.MAP_DATA || null), checking = false;
+  function checkForNewData() {
+    if (preview || checking || document.hidden) return;
+    checking = true;
+    var prev = window.MAP_DATA, sc = document.createElement('script');
+    sc.src = 'data.js?t=' + Date.now();
+    sc.onload = function () {
+      var now = JSON.stringify(window.MAP_DATA || null);
+      sc.remove(); checking = false;
+      if (now !== currentJson) reloadSoon(); else window.MAP_DATA = prev;
+    };
+    sc.onerror = function () { sc.remove(); checking = false; };
+    document.head.appendChild(sc);
+  }
+  document.addEventListener('visibilitychange', checkForNewData);
+  window.addEventListener('focus', checkForNewData);
+  renderList(); renderQuests(); renderPassport(); updateArea(false);
+  var all = stops.concat(eats).filter(function (o) { return typeof o.lat === 'number'; }).map(function (o) { return [o.lat, o.lng]; });
+  if (all.length) map.fitBounds(L.latLngBounds(all).pad(0.08));
+})();
+</script>
+</body>
+</html>
